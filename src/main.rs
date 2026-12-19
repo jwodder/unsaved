@@ -7,12 +7,17 @@ use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Output, Stdio};
 use tokio::{process::Command, sync::mpsc};
 
+/// Find Git repositories with uncommitted or unpushed changes
+///
+/// Visit <https://github.com/jwodder/unsaved> for more information.
 #[derive(Clone, Debug, Eq, Parser, PartialEq)]
 struct Arguments {
-    /// Also output repositories with untracked files
+    /// Also list repositories with untracked files
     #[arg(short, long)]
     untracked: bool,
 
+    /// Directories to traverse; if not specified, the current directory will
+    /// be traversed
     directory: Vec<PathBuf>,
 }
 
