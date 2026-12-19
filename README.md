@@ -37,6 +37,8 @@ from run to run.
 Options
 -------
 
+- `-q`, `--quiet` — Do not output sigils.  Do not output warnings.
+
 - `-u`, `--untracked` — Also list repositories with untracked files.  By
   default, untracked files are not counted as uncommitted changes.
 

@@ -12,6 +12,10 @@ use tokio::{process::Command, sync::mpsc};
 /// Visit <https://github.com/jwodder/unsaved> for more information.
 #[derive(Clone, Debug, Eq, Parser, PartialEq)]
 struct Arguments {
+    /// Do not emit sigils or warnings
+    #[arg(short, long)]
+    quiet: bool,
+
     /// Also list repositories with untracked files
     #[arg(short, long)]
     untracked: bool,
@@ -107,13 +111,20 @@ async fn run() -> anyhow::Result<()> {
         match r {
             Ok(status) => {
                 if status.is_unsaved() {
-                    status
-                        .show(&mut out, args.untracked)
-                        .context("error writing to stdout")?;
+                    if args.quiet {
+                        writeln!(&mut out, "{}", status.path.display())
+                            .context("error writing to stdout")?;
+                    } else {
+                        status
+                            .show(&mut out, args.untracked)
+                            .context("error writing to stdout")?;
+                    }
                 }
             }
             Err(e) => {
-                let _ = writeln!(&mut err, "\x1b[33m[WARN] {e:#}\x1b[m");
+                if !args.quiet {
+                    let _ = writeln!(&mut err, "\x1b[33m[WARN] {e:#}\x1b[m");
+                }
             }
         }
     }
