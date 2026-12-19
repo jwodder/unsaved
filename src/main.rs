@@ -2,7 +2,6 @@ use anyhow::Context;
 use clap::Parser;
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use ignore::{DirEntry, Error, WalkBuilder, WalkState};
-use std::fmt;
 use std::io::{ErrorKind, Write, stderr, stdout};
 use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Output, Stdio};
@@ -10,6 +9,10 @@ use tokio::{process::Command, sync::mpsc};
 
 #[derive(Clone, Debug, Eq, Parser, PartialEq)]
 struct Arguments {
+    /// Also output repositories with untracked files
+    #[arg(short, long)]
+    untracked: bool,
+
     directory: Vec<PathBuf>,
 }
 
@@ -79,7 +82,7 @@ async fn run() -> anyhow::Result<()> {
             tokio::select! {
                 Some(r) = path_receiver.recv() => {
                     match r {
-                        Ok(path) => gitfuts.push(check_status(path)),
+                        Ok(path) => gitfuts.push(check_status(path, args.untracked)),
                         Err(e) => {
                             let _ = status_sender.send(Err(e).context("error traversing file tree"));
                         }
@@ -99,7 +102,9 @@ async fn run() -> anyhow::Result<()> {
         match r {
             Ok(status) => {
                 if status.is_unsaved() {
-                    writeln!(&mut out, "{status}")?;
+                    status
+                        .show(&mut out, args.untracked)
+                        .context("error writing to stdout")?;
                 }
             }
             Err(e) => {
@@ -114,46 +119,52 @@ async fn run() -> anyhow::Result<()> {
 struct GitStatus {
     path: PathBuf,
     dirty: bool,
+    untracked: bool,
     ahead: bool,
 }
 
 impl GitStatus {
     fn is_unsaved(&self) -> bool {
-        self.dirty || self.ahead
+        self.dirty || self.untracked || self.ahead
     }
-}
 
-impl fmt::Display for GitStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn show<W: Write>(&self, mut w: W, untracked: bool) -> Result<(), std::io::Error> {
         if self.dirty {
-            write!(f, "\x1b[31m*\x1b[m")?;
+            write!(w, "\x1b[31m*\x1b[m")?;
         } else {
-            write!(f, " ")?;
+            write!(w, " ")?;
+        }
+        if untracked {
+            if self.untracked {
+                write!(w, "\x1b[31m+\x1b[m")?;
+            } else {
+                write!(w, " ")?;
+            }
         }
         if self.ahead {
-            write!(f, "\x1b[32m+\x1b[m")?;
+            write!(w, "\x1b[32m+\x1b[m")?;
         } else {
-            write!(f, " ")?;
+            write!(w, " ")?;
         }
-        write!(f, " {}", self.path.display())?;
+        writeln!(w, " {}", self.path.display())?;
         Ok(())
     }
 }
 
-async fn check_status(p: PathBuf) -> anyhow::Result<GitStatus> {
-    match Command::new("git")
-        .arg("-C")
+async fn check_status(p: PathBuf, untracked: bool) -> anyhow::Result<GitStatus> {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C")
         .arg(&p)
         .arg("status")
         .arg("--porcelain=v2")
         .arg("--branch")
-        .arg("-uno")
         .kill_on_drop(true)
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .await
-    {
+        .stderr(Stdio::null());
+    if !untracked {
+        cmd.arg("-uno");
+    }
+    match cmd.output().await {
         Ok(Output { status, stdout, .. }) => {
             if !status.success() {
                 return Err(anyhow::Error::msg(format!(
@@ -162,6 +173,7 @@ async fn check_status(p: PathBuf) -> anyhow::Result<GitStatus> {
                 )));
             }
             let mut dirty = false;
+            let mut untracked = false;
             let mut ahead = false;
             for line in String::from_utf8_lossy_owned(stdout).trim().lines() {
                 if let Some(s) = line.strip_prefix("# branch.ab ") {
@@ -176,14 +188,16 @@ async fn check_status(p: PathBuf) -> anyhow::Result<GitStatus> {
                         ));
                     };
                     ahead = a > 0;
-                } else if !line.starts_with(['#', '?']) {
+                } else if line.starts_with('?') {
+                    untracked = true;
+                } else if !line.starts_with('#') {
                     dirty = true;
-                    break;
                 }
             }
             Ok(GitStatus {
                 path: p,
                 ahead,
+                untracked,
                 dirty,
             })
         }
