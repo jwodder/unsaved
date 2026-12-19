@@ -161,13 +161,11 @@ async fn check_status(p: PathBuf) -> anyhow::Result<GitStatus> {
                     p.display()
                 )));
             }
-            let s = String::from_utf8_lossy_owned(stdout);
             let mut dirty = false;
             let mut ahead = false;
-            for line in s.trim().lines() {
-                if line.starts_with("# branch.ab ") {
-                    let Some(a) = line
-                        .trim_prefix("# branch.ab ")
+            for line in String::from_utf8_lossy_owned(stdout).trim().lines() {
+                if let Some(s) = line.strip_prefix("# branch.ab ") {
+                    let Some(a) = s
                         .split_ascii_whitespace()
                         .next()
                         .and_then(|w| w.parse::<i64>().ok())
