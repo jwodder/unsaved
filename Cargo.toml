@@ -2,7 +2,7 @@
 name = "unsaved"
 edition = "2024"
 rust-version = "1.100"
-description = "Find Git repositories with unsaved or unpushed changes"
+description = "Find Git repositories with uncommitted or unpushed changes"
 authors = ["John Thorvald Wodder II <unsaved@varonathe.org>"]
 repository = "https://github.com/jwodder/unsaved"
 documentation = "https://github.com/jwodder/unsaved"
