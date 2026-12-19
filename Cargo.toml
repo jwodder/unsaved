@@ -5,7 +5,6 @@ rust-version = "1.100"
 description = "Find Git repositories with uncommitted or unpushed changes"
 authors = ["John Thorvald Wodder II <unsaved@varonathe.org>"]
 repository = "https://github.com/jwodder/unsaved"
-documentation = "https://github.com/jwodder/unsaved"
 license = "MIT"
 exclude = ["/.*"]
 
