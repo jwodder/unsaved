@@ -135,7 +135,7 @@ impl fmt::Display for GitStatus {
         } else {
             write!(f, " ")?;
         }
-        write!(f, "{}", self.path.display())?;
+        write!(f, " {}", self.path.display())?;
         Ok(())
     }
 }
