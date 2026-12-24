@@ -2,7 +2,7 @@ use anyhow::Context;
 use clap::Parser;
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use ignore::{DirEntry, Error, WalkBuilder, WalkState};
-use std::io::{ErrorKind, Write, stderr, stdout};
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Output, Stdio};
 use tokio::{process::Command, sync::mpsc};
@@ -36,7 +36,7 @@ fn main() -> ExitCode {
                     return ExitCode::SUCCESS;
                 }
             }
-            let _ = writeln!(stderr(), "unsaved: {e:?}");
+            let _ = writeln!(std::io::stderr(), "unsaved: {e:?}");
             ExitCode::FAILURE
         }
     }
@@ -105,8 +105,8 @@ async fn run() -> anyhow::Result<()> {
         }
     });
 
-    let mut out = stdout();
-    let mut err = stderr();
+    let mut out = anstream::stdout().lock();
+    let mut err = anstream::stderr().lock();
     while let Some(r) = status_receiver.recv().await {
         match r {
             Ok(status) => {
