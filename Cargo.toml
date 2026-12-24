@@ -9,6 +9,7 @@ license = "MIT"
 exclude = ["/.*"]
 
 [dependencies]
+anstream = "1.0.1"
 anyhow = "1.0.105"
 clap = { version = "4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage", "wrap_help"] }
 futures-util = "0.3.34"
